@@ -7,21 +7,34 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #0d0f12;
+      background: #08090c;
       color: #d6deeb;
       font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
-      min-height: 100vh;
-      padding: 24px 18px;
+      height: 100vh;
+      overflow: hidden;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: center;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    #terminal {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 620px;
+      padding: 24px 20px;
       line-height: 1.65;
       font-size: clamp(13px, 3.6vw, 16px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
     }
-    .terminal {
-      width: 100%;
-      max-width: 640px;
-      margin-top: 4vh;
+    #terminal.hide {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
     }
     .prompt { color: #7fdbca; }
     .cmd { color: #e2e8f0; }
@@ -30,84 +43,187 @@
     .func { color: #82aaff; }
     .str { color: #ecc48d; }
     .num { color: #f78c6c; }
-    .output {
-      margin-top: 18px;
-      padding-left: 12px;
-      border-left: 2px solid #7fdbca;
-      color: #ffffff;
-    }
-    .output .big {
-      font-size: clamp(16px, 4.5vw, 20px);
-      font-weight: 700;
-      color: #7fdbca;
-      margin-bottom: 6px;
-    }
-    .sig {
-      margin-top: 14px;
-      color: #8b949e;
-    }
     .cursor {
       display: inline-block;
       width: 8px;
       height: 1.1em;
       background: #7fdbca;
       vertical-align: text-bottom;
-      animation: blink 1s steps(2, start) infinite;
+      animation: blink 0.9s steps(2, start) infinite;
     }
-    @keyframes blink {
-      to { visibility: hidden; }
-    }
+    @keyframes blink { to { visibility: hidden; } }
     pre {
       white-space: pre-wrap;
       word-break: break-word;
       font-family: inherit;
     }
+    #boom {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #boom.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #boom h1 {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(2rem, 8vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 0 28px rgba(255, 215, 0, 0.45);
+      margin-bottom: 14px;
+    }
+    #boom h1 span {
+      color: #ffd700;
+    }
+    #boom p {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 440px;
+      font-size: clamp(1rem, 3.8vw, 1.15rem);
+      color: #d6deeb;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    #boom .sig {
+      font-size: 0.95rem;
+      color: #7fdbca;
+      letter-spacing: 0.05em;
+    }
   </style>
 </head>
 <body>
-  <div class="terminal">
-    <pre id="screen"></pre><span class="cursor" id="cursor"></span>
+  <canvas id="fw"></canvas>
+
+  <div id="terminal">
+    <pre id="screen"></pre><span class="cursor"></span>
+  </div>
+
+  <div id="boom">
+    <h1 id="headline">Joyeux Noël &amp;<br />Bonne Année <span>2027</span></h1>
+    <p id="subtext">Santé, paix et réussite dans tous tes projets pour cette nouvelle année.</p>
+    <div class="sig">— Yves Kramo</div>
   </div>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const nom = params.get("nom");
-    const target = nom ? ` ${nom}` : "";
+    if (nom) {
+      document.getElementById("headline").innerHTML = `Bonne Année <span>2027</span>, ${nom} !`;
+      document.getElementById("subtext").textContent = `Joyeux Noël ${nom} ! Santé, paix et réussite dans tous tes projets.`;
+    }
 
     const lines = [
       `<span class="prompt">yves@2027:~$</span> <span class="cmd">cat voeux_2027.c</span>\n`,
-      `<span class="comment">// Voeux 2027</span>`,
-      `<span class="keyword">#include</span> <span class="str">&lt;stdio.h&gt;</span>\n`,
+      `<span class="keyword">#include</span> <span class="str">&lt;unistd.h&gt;</span>\n`,
       `<span class="keyword">int</span> <span class="func">main</span>(<span class="keyword">void</span>) {`,
-      `    <span class="func">printf</span>(<span class="str">"Joyeux Noël &amp; bonne et heureuse année 2027${target} !\\n"</span>);`,
-      `    <span class="func">printf</span>(<span class="str">"Santé, paix et réussite dans tous tes projets.\\n"</span>);`,
-      `    <span class="keyword">return</span> <span class="num">2027</span>;`,
+      `    <span class="func">write</span>(<span class="num">1</span>, <span class="str">"Joyeux Noel &amp; Bonne Annee 2027!\\n"</span>, <span class="num">33</span>);`,
+      `    <span class="keyword">return</span> (<span class="num">0</span>);`,
       `}\n`,
-      `<span class="prompt">yves@2027:~$</span> <span class="cmd">gcc voeux_2027.c -o 2027 &amp;&amp; ./2027</span>`
+      `<span class="prompt">yves@2027:~$</span> <span class="cmd">gcc -Wall -Wextra -Werror voeux_2027.c -o 2027</span>`,
+      `<span class="prompt">yves@2027:~$</span> <span class="cmd">./2027</span>`
     ];
 
-    const outputHtml = `
-<div class="output">
-  <div class="big">Joyeux Noël &amp; bonne et heureuse année 2027${target} !</div>
-  <div>Que cette nouvelle année t'apporte la santé, la paix et la réussite dans tous tes projets.</div>
-  <div class="sig">— Yves Kramo</div>
-</div>`;
-
     const screen = document.getElementById("screen");
+    const terminal = document.getElementById("terminal");
+    const boom = document.getElementById("boom");
     let i = 0;
 
     function nextLine() {
       if (i < lines.length) {
         screen.innerHTML += lines[i] + "\n";
         i++;
-        const delay = i === lines.length ? 450 : 220;
-        setTimeout(nextLine, delay);
+        setTimeout(nextLine, i === lines.length ? 450 : 210);
       } else {
-        screen.innerHTML += outputHtml + `\n<span class="prompt">yves@2027:~$</span> `;
+        launchShow();
+      }
+    }
+    setTimeout(nextLine, 250);
+
+    // Feux d'artifice
+    const canvas = document.getElementById("fw");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let running = false;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function explode(x, y, count = 85) {
+      const colors = ["#ffd700", "#ff4d6d", "#7fdbca", "#ffffff", "#ff9f1c", "#82aaff"];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      for (let k = 0; k < count; k++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6 + 1.8;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          size: Math.random() * 2.2 + 1.2,
+          color
+        });
       }
     }
 
-    setTimeout(nextLine, 250);
+    function animate() {
+      ctx.fillStyle = "rgba(8, 9, 12, 0.2)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      particles = particles.filter(p => p.alpha > 0.02);
+      for (const p of particles) {
+        p.vx *= 0.98;
+        p.vy *= 0.98;
+        p.vy += 0.05;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.014;
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animate);
+    }
+
+    function launchShow() {
+      terminal.classList.add("hide");
+      setTimeout(() => {
+        terminal.style.display = "none";
+        boom.classList.add("show");
+        running = true;
+        animate();
+        explode(canvas.width * 0.5, canvas.height * 0.3, 110);
+        setTimeout(() => explode(canvas.width * 0.25, canvas.height * 0.35), 280);
+        setTimeout(() => explode(canvas.width * 0.75, canvas.height * 0.32), 550);
+        setInterval(() => {
+          explode(
+            Math.random() * canvas.width * 0.7 + canvas.width * 0.15,
+            Math.random() * canvas.height * 0.45 + canvas.height * 0.12
+          );
+        }, 1400);
+      }, 350);
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (running) explode(e.clientX, e.clientY, 90);
+    });
   </script>
 </body>
 </html>
