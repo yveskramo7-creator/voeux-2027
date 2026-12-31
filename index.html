@@ -6,39 +6,46 @@
   <title>./voeux_2027</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #08090c;
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #05060a;
       color: #d6deeb;
       font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
-      height: 100vh;
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
     }
     canvas {
       position: fixed;
-      inset: 0;
-      z-index: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
     }
     #terminal {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      max-width: 620px;
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 24px 20px;
-      line-height: 1.65;
-      font-size: clamp(13px, 3.6vw, 16px);
-      transition: opacity 0.4s ease, transform 0.4s ease;
+      background: #05060a;
+      transition: opacity 0.35s ease;
     }
     #terminal.hide {
       opacity: 0;
-      transform: scale(0.96);
       pointer-events: none;
+    }
+    #terminal-box {
+      width: 100%;
+      max-width: 620px;
+      line-height: 1.65;
+      font-size: clamp(13px, 3.6vw, 16px);
     }
     .prompt { color: #7fdbca; }
     .cmd { color: #e2e8f0; }
-    .comment { color: #637777; }
     .keyword { color: #c792ea; }
     .func { color: #82aaff; }
     .str { color: #ecc48d; }
@@ -60,7 +67,7 @@
     #boom {
       position: fixed;
       inset: 0;
-      z-index: 3;
+      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -80,26 +87,24 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: clamp(2rem, 8vw, 3.6rem);
       font-weight: 800;
-      letter-spacing: -0.02em;
       color: #ffffff;
-      text-shadow: 0 0 28px rgba(255, 215, 0, 0.45);
+      text-shadow: 0 0 24px rgba(0, 0, 0, 0.9), 0 0 32px rgba(255, 215, 0, 0.7);
       margin-bottom: 14px;
     }
-    #boom h1 span {
-      color: #ffd700;
-    }
+    #boom h1 span { color: #ffd700; }
     #boom p {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       max-width: 440px;
       font-size: clamp(1rem, 3.8vw, 1.15rem);
-      color: #d6deeb;
+      color: #eef2f7;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
       line-height: 1.6;
       margin-bottom: 22px;
     }
     #boom .sig {
       font-size: 0.95rem;
       color: #7fdbca;
-      letter-spacing: 0.05em;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
     }
   </style>
 </head>
@@ -107,7 +112,9 @@
   <canvas id="fw"></canvas>
 
   <div id="terminal">
-    <pre id="screen"></pre><span class="cursor"></span>
+    <div id="terminal-box">
+      <pre id="screen"></pre><span class="cursor"></span>
+    </div>
   </div>
 
   <div id="boom">
@@ -144,59 +151,94 @@
       if (i < lines.length) {
         screen.innerHTML += lines[i] + "\n";
         i++;
-        setTimeout(nextLine, i === lines.length ? 450 : 210);
+        setTimeout(nextLine, i === lines.length ? 400 : 200);
       } else {
         launchShow();
       }
     }
-    setTimeout(nextLine, 250);
+    setTimeout(nextLine, 200);
 
-    // Feux d'artifice
+    // Moteur de feux d'artifice haute visibilité
     const canvas = document.getElementById("fw");
     const ctx = canvas.getContext("2d");
-    let particles = [];
+    let w = 0, h = 0;
+    let sparks = [];
+    let flashes = [];
     let running = false;
 
     function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
     }
     window.addEventListener("resize", resize);
     resize();
 
-    function explode(x, y, count = 85) {
-      const colors = ["#ffd700", "#ff4d6d", "#7fdbca", "#ffffff", "#ff9f1c", "#82aaff"];
-      const color = colors[Math.floor(Math.random() * colors.length)];
+    const palettes = [
+      ["#ffd700", "#fff3b0", "#ff9f1c"],
+      ["#ff3366", "#ff99ac", "#ffffff"],
+      ["#00f5d4", "#7fdbca", "#ffffff"],
+      ["#38bdf8", "#818cf8", "#ffffff"]
+    ];
+
+    function explode(x, y, count = 90) {
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      flashes.push({ x, y, r: 10, maxR: 110, alpha: 0.9, color: pal[0] });
       for (let k = 0; k < count; k++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 6 + 1.8;
-        particles.push({
-          x, y,
+        const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.2;
+        const speed = Math.random() * 8 + 2.5;
+        sparks.push({
+          x, y, px: x, py: y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           alpha: 1,
-          size: Math.random() * 2.2 + 1.2,
-          color
+          decay: Math.random() * 0.012 + 0.01,
+          width: Math.random() * 2.2 + 1.8,
+          color: pal[Math.floor(Math.random() * pal.length)]
         });
       }
     }
 
     function animate() {
-      ctx.fillStyle = "rgba(8, 9, 12, 0.2)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      particles = particles.filter(p => p.alpha > 0.02);
-      for (const p of particles) {
-        p.vx *= 0.98;
-        p.vy *= 0.98;
-        p.vy += 0.05;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= 0.014;
-        ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "rgba(5, 6, 10, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.globalCompositeOperation = "lighter";
+
+      // Flash d'explosion
+      flashes = flashes.filter(f => f.alpha > 0.03);
+      for (const f of flashes) {
+        f.r += 14;
+        f.alpha *= 0.78;
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        grad.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Étincelles avec traînées lumineuses
+      sparks = sparks.filter(s => s.alpha > 0.03);
+      for (const s of sparks) {
+        s.px = s.x;
+        s.py = s.y;
+        s.vx *= 0.96;
+        s.vy *= 0.96;
+        s.vy += 0.09;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.alpha -= s.decay;
+
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = s.alpha;
+        ctx.lineWidth = s.width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
       requestAnimationFrame(animate);
@@ -209,20 +251,21 @@
         boom.classList.add("show");
         running = true;
         animate();
-        explode(canvas.width * 0.5, canvas.height * 0.3, 110);
-        setTimeout(() => explode(canvas.width * 0.25, canvas.height * 0.35), 280);
-        setTimeout(() => explode(canvas.width * 0.75, canvas.height * 0.32), 550);
+        explode(w * 0.5, h * 0.28, 110);
+        setTimeout(() => explode(w * 0.22, h * 0.35, 90), 250);
+        setTimeout(() => explode(w * 0.78, h * 0.32, 90), 500);
         setInterval(() => {
           explode(
-            Math.random() * canvas.width * 0.7 + canvas.width * 0.15,
-            Math.random() * canvas.height * 0.45 + canvas.height * 0.12
+            Math.random() * w * 0.7 + w * 0.15,
+            Math.random() * h * 0.45 + h * 0.12,
+            85
           );
-        }, 1400);
-      }, 350);
+        }, 1000);
+      }, 300);
     }
 
     window.addEventListener("pointerdown", (e) => {
-      if (running) explode(e.clientX, e.clientY, 90);
+      if (running) explode(e.clientX, e.clientY, 100);
     });
   </script>
 </body>
