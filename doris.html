@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>./merci_doris</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #05060a;
+      color: #d6deeb;
+      font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+      overflow: hidden;
+    }
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+    #terminal {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      background: #05060a;
+      transition: opacity 0.35s ease;
+    }
+    #terminal.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #terminal-box {
+      width: 100%;
+      max-width: 620px;
+      line-height: 1.65;
+      font-size: clamp(13px, 3.6vw, 16px);
+    }
+    .prompt { color: #7fdbca; }
+    .cmd { color: #e2e8f0; }
+    .keyword { color: #c792ea; }
+    .func { color: #82aaff; }
+    .str { color: #ecc48d; }
+    .num { color: #f78c6c; }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 1.1em;
+      background: #7fdbca;
+      vertical-align: text-bottom;
+      animation: blink 0.9s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+    }
+    #boom {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #boom.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #boom h1 {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(2rem, 8vw, 3.4rem);
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(0, 0, 0, 0.9), 0 0 32px rgba(255, 215, 0, 0.7);
+      margin-bottom: 18px;
+    }
+    #boom h1 span { color: #ffd700; }
+    #boom p {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 460px;
+      font-size: clamp(1.05rem, 4vw, 1.25rem);
+      color: #eef2f7;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+      line-height: 1.65;
+      margin-bottom: 24px;
+    }
+    #boom .sig {
+      font-size: 0.95rem;
+      color: #7fdbca;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fw"></canvas>
+
+  <div id="terminal">
+    <div id="terminal-box">
+      <pre id="screen"></pre><span class="cursor"></span>
+    </div>
+  </div>
+
+  <div id="boom">
+    <h1><span>More Life</span>, Sako Doris</h1>
+    <p>
+      Merci Sako Doris pour tout ce que tu fais pour moi.<br />
+      More life. Je t'aime de tout mon cœur.<br />
+      Merci beaucoup, bro.
+    </p>
+    <div class="sig">— Yves Kramo</div>
+  </div>
+
+  <script>
+    const lines = [
+      `<span class="prompt">yves@2027:~$</span> <span class="cmd">cat merci_doris.c</span>\n`,
+      `<span class="keyword">#include</span> <span class="str">&lt;unistd.h&gt;</span>\n`,
+      `<span class="keyword">int</span> <span class="func">main</span>(<span class="keyword">void</span>) {`,
+      `    <span class="func">write</span>(<span class="num">1</span>, <span class="str">"Merci Sako Doris. More life, bro.\\n"</span>, <span class="num">34</span>);`,
+      `    <span class="keyword">return</span> (<span class="num">0</span>);`,
+      `}\n`,
+      `<span class="prompt">yves@2027:~$</span> <span class="cmd">gcc -Wall -Wextra -Werror merci_doris.c -o doris</span>`,
+      `<span class="prompt">yves@2027:~$</span> <span class="cmd">./doris</span>`
+    ];
+
+    const screen = document.getElementById("screen");
+    const terminal = document.getElementById("terminal");
+    const boom = document.getElementById("boom");
+    let i = 0;
+
+    function nextLine() {
+      if (i < lines.length) {
+        screen.innerHTML += lines[i] + "\n";
+        i++;
+        setTimeout(nextLine, i === lines.length ? 400 : 200);
+      } else {
+        launchShow();
+      }
+    }
+    setTimeout(nextLine, 200);
+
+    const canvas = document.getElementById("fw");
+    const ctx = canvas.getContext("2d");
+    let w = 0, h = 0;
+    let sparks = [];
+    let flashes = [];
+    let running = false;
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const palettes = [
+      ["#ffd700", "#fff3b0", "#ff9f1c"],
+      ["#ff3366", "#ff99ac", "#ffffff"],
+      ["#00f5d4", "#7fdbca", "#ffffff"],
+      ["#38bdf8", "#818cf8", "#ffffff"]
+    ];
+
+    function explode(x, y, count = 90) {
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      flashes.push({ x, y, r: 10, maxR: 110, alpha: 0.9, color: pal[0] });
+      for (let k = 0; k < count; k++) {
+        const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.2;
+        const speed = Math.random() * 8 + 2.5;
+        sparks.push({
+          x, y, px: x, py: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: Math.random() * 0.012 + 0.01,
+          width: Math.random() * 2.2 + 1.8,
+          color: pal[Math.floor(Math.random() * pal.length)]
+        });
+      }
+    }
+
+    function animate() {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "rgba(5, 6, 10, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.globalCompositeOperation = "lighter";
+
+      flashes = flashes.filter(f => f.alpha > 0.03);
+      for (const f of flashes) {
+        f.r += 14;
+        f.alpha *= 0.78;
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        grad.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      sparks = sparks.filter(s => s.alpha > 0.03);
+      for (const s of sparks) {
+        s.px = s.x;
+        s.py = s.y;
+        s.vx *= 0.96;
+        s.vy *= 0.96;
+        s.vy += 0.09;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.alpha -= s.decay;
+
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = s.alpha;
+        ctx.lineWidth = s.width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animate);
+    }
+
+    function launchShow() {
+      terminal.classList.add("hide");
+      setTimeout(() => {
+        terminal.style.display = "none";
+        boom.classList.add("show");
+        running = true;
+        animate();
+        explode(w * 0.5, h * 0.28, 110);
+        setTimeout(() => explode(w * 0.22, h * 0.35, 90), 250);
+        setTimeout(() => explode(w * 0.78, h * 0.32, 90), 500);
+        setInterval(() => {
+          explode(
+            Math.random() * w * 0.7 + w * 0.15,
+            Math.random() * h * 0.45 + h * 0.12,
+            85
+          );
+        }, 1000);
+      }, 300);
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (running) explode(e.clientX, e.clientY, 100);
+    });
+  </script>
+</body>
+</html>
